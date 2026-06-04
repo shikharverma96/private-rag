@@ -245,3 +245,25 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- ============================================================
+-- Explicit privilege grants
+-- Required when "Automatically expose new tables" is DISABLED at project
+-- creation: PostgREST roles get NO default table privileges, so we grant
+-- them here. RLS policies above still gate every row (user_id = auth.uid()),
+-- so these grants only open the door — the lock stays on.
+-- ============================================================
+grant usage on schema public to anon, authenticated;
+
+-- authenticated users: full DML (RLS narrows to own rows)
+grant select, insert, update, delete on table public.documents        to authenticated;
+grant select, insert, update, delete on table public.document_chunks  to authenticated;
+grant select, insert, update, delete on table public.chat_sessions    to authenticated;
+grant select, insert, update, delete on table public.chat_messages    to authenticated;
+grant select, insert, update, delete on table public.query_audit_log  to authenticated;
+grant select, insert, update, delete on table public.user_settings    to authenticated;
+
+-- anon role gets nothing on data tables (auth required to use the app).
+
+-- RPC: only logged-in users may run similarity search.
+grant execute on function public.match_chunks(vector(384), integer, uuid) to authenticated;
